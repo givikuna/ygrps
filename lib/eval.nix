@@ -11,7 +11,7 @@ in
 {
   defs,
   known-hosts ? null,
-  grps-arg ? "groups",
+  grps-args ? "groups",
   lib-arg ? "ygrps",
 }:
 let
@@ -240,7 +240,7 @@ let
         if builtins.hasAttr hostname res-hosts then res-hosts.${hostname} else resolve-host hostname;
     in
     builtins.seq host-info {
-      ${grps-arg} = host-info.grps-flags;
+      ${grps-args} = host-info.grps-flags;
       ${lib-arg} = mkHelpers {
         inherit
           host-info

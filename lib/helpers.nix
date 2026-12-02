@@ -5,7 +5,7 @@
   raw-graph,
 }:
 let
-  groups = host-info.grp-flags;
+  groups = host-info.grps-flags;
 
   has =
     name:
