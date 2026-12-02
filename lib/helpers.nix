@@ -1,0 +1,115 @@
+{
+  host-info,
+  grp-names,
+  effective-mems,
+  raw-graph,
+}:
+let
+  groups = host-info.grp-flags;
+
+  has =
+    name:
+    if !(builtins.isString name) then
+      throw "ygrps.has: expected a group name string"
+    else if !(builtins.hasAttr name groups) then
+      throw "ygrps: unknown group '${name}' (on host '${host-info.host}')"
+    else
+      groups.${name};
+
+  resolve-cond =
+    cond:
+    if builtins.isBool cond then
+      cond
+    else if builtins.isString cond then
+      has cond
+    else
+      throw "ygrps: condition must be a boolean or group name string";
+
+  any = conds: builtins.any resolve-cond conds;
+  all = conds: builtins.all resolve-cond conds;
+  none = conds: !(any conds);
+  not = cond: !(resolve-cond cond);
+
+  mk-if = cond: body: if resolve-cond cond then body else { };
+
+  mk-if-else =
+    cond: thenVal: elseVal:
+    if resolve-cond cond then thenVal else elseVal;
+
+  optionals = cond: list: if resolve-cond cond then list else [ ];
+  optional = cond: item: if resolve-cond cond then [ item ] else [ ];
+
+  select-lists =
+    map-by-grp:
+    builtins.concatLists (
+      map (g: if has g then map-by-grp.${g} else [ ]) (
+        builtins.attrNames (
+          let
+            mbg = map-by-grp;
+          in
+          mbg
+        )
+      )
+    );
+
+  combine =
+    modules:
+    let
+      non-empty = builtins.filter (m: m != { }) modules;
+    in
+    if non-empty == [ ] then { } else { imports = non-empty; };
+
+  switch =
+    cases: default:
+    let
+      matched = builtins.filter has (builtins.attrNames cases);
+      count = builtins.length matched;
+    in
+    if count == 0 then
+      default
+    else if count == 1 then
+      cases.${builtins.head matched}
+    else
+      throw "ygrps.switch: multiple groups matched on host '${host-info.host}': ${builtins.concatStringsSep ", " matched}";
+
+  first =
+    entries: default:
+    let
+      matched = builtins.filter (e: resolve-cond e.when) entries;
+    in
+    if matched == [ ] then default else (builtins.head matched).value;
+in
+{
+  inherit
+    has
+    any
+    all
+    none
+    not
+    ;
+
+  inherit
+    mk-if
+    mk-if-else
+    optionals
+    optional
+    select-lists
+    combine
+    switch
+    first
+    ;
+
+  host = host-info.host;
+  active = host-info.active;
+  direct = host-info.direct;
+  enforced = host-info.enforced;
+  why = g: if has g then host-info.reasons-for g else [ ];
+  mems-of =
+    g:
+    if builtins.hasAttr g effective-mems then
+      effective-mems.${g}
+    else
+      throw "ygrps.mems-of: unknown group '${g}'";
+  all-grps = grp-names;
+  graph = raw-graph;
+}
