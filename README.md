@@ -274,9 +274,9 @@ Every condition parameter (`cond`) accepts either a boolean (`groups.desktopers`
 
 ---
 
-## Customization
+## Hacking
 
-### Custom Argument Names
+### Argument Names
 
 Rename `groups` and `ygrps` to anything that fits your flake:
 
