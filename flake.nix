@@ -1,5 +1,5 @@
 {
-  description = "Ergonomic methodology for grouping NixOS hosts on large multi-host configurations with conditional logic for module importing.";
+  description = "Methodology for grouping NixOS hosts on large multi-host configurations with conditional logic for module importing.";
 
   inputs = { };
 
