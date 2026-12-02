@@ -11,6 +11,6 @@
     {
       inherit lib;
 
-      nixosModules.homeBridge = lib.mk-home-bridge { };
+      nixosModules.home-bridge = lib.mk-home-bridge { };
     };
 }
