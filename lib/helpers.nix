@@ -95,12 +95,39 @@ let
       )
     );
 
+  validate-module =
+    m:
+    if
+      builtins.isAttrs m
+      && builtins.elem (m._type or null) [
+        "if"
+        "merge"
+      ]
+    then
+      throw "ygrps.combine: received a '${m._type}' option value (e.g. from ygrps.mk-if-opt or ygrps.combine-opt); use ygrps.mk-if at module top level, or ygrps.combine-opt inside config/options"
+    else
+      true;
+
   combine =
     modules:
-    let
-      non-empty = builtins.filter (m: m != { }) modules;
-    in
-    if non-empty == [ ] then { } else { imports = non-empty; };
+    if !(builtins.isList modules) then
+      throw "ygrps.combine: expected a list of modules"
+    else
+      let
+        checked = builtins.all validate-module modules;
+        non-empty = builtins.filter (m: m != { }) modules;
+      in
+      builtins.seq checked (if non-empty == [ ] then { } else { imports = non-empty; });
+
+  combine-opt =
+    defs:
+    if !(builtins.isList defs) then
+      throw "ygrps.combine-opt: expected a list of option definitions"
+    else
+      {
+        _type = "merge";
+        contents = builtins.filter (d: d != { }) defs;
+      };
 
   switch =
     cases: default:
@@ -139,6 +166,7 @@ in
     optional
     select-lists
     combine
+    combine-opt
     switch
     first
     ;
