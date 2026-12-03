@@ -38,6 +38,11 @@ Example of said file:
             enforces = [ "desktopers" ];
         };
 
+        nix-gamers = {
+            members = [ "minotaur" ];
+            enforces = [ "desktopers" ];
+        };
+
         hyprlanders = {
             members = [ "minotaur" "pilgrim" ];
             enforces = [ "waylanders" ];
@@ -166,7 +171,7 @@ Select lists cleanly:
 
 ```
 
-- Note on custom `options`:\*_ If a module defines custom `options._`that other modules set unconditionally, keep the`options`block outside a top-level`ygrps.mk-if`.
+- Note on custom `options`: If a module defines custom `options._`that other modules set unconditionally, keep the`options`block outside a top-level`ygrps.mk-if`.
 
 ## Validations
 
@@ -174,7 +179,7 @@ Select lists cleanly:
 
 ## Schema
 
-Each entry in `groups` is either a list of hostnames (`[ "hostA" "hostB" ]`) or an attribute set with these allowed keys:
+Each entry in `groups` is either a list of hostnames (`[ "hostA" "hostB" ]`) or an attribute set with these allowed keys (group names cannot be `members`, `enforces`, `excludes`, `description`, `meta`, or `groups`):
 
 | Key           | Type            | Default | Description                                                                  |
 | ------------- | --------------- | ------- | ---------------------------------------------------------------------------- |
@@ -194,7 +199,7 @@ Evaluates a group definition file or attrset once for an entire fleet.
 
 ```nix
 ygrps.lib.eval {
-    defs = ./groups/default.nix; # path, string path, or attrset
+    defs = ./groups/default.nix; # nix path literal, absolute path string, or attrset
     known-hosts = null;          # optional list of allowed hostnames
     grps-args = "groups";        # name of boolean flags arg in modules
     lib-arg = "ygrps";           # name of helper library arg in modules
@@ -248,16 +253,17 @@ Every condition parameter (`cond`) accepts either a boolean (`groups.desktopers`
 
 #### Module & Value Builders
 
-| Function                                                | Description                                                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `ygrps.mk-if cond body`                                 | Returns `body` when `cond` is true, otherwise `{ }`. Safe at module top level.        |
-| `ygrps.mk-if-else cond a b`                             | Returns `a` when `cond` is true, otherwise `b`.                                       |
-| `ygrps.optionals cond list`                             | Returns `list` when `cond` is true, otherwise `[ ]`.                                  |
-| `ygrps.optional cond item`                              | Returns `[ item ]` when `cond` is true, otherwise `[ ]`.                              |
-| `ygrps.select-lists { grp = [...]; }`                   | Concatenates lists for every active group key (validates all keys).                   |
-| `ygrps.combine [ mod ... ]`                             | Merges non-empty conditional modules via `{ imports = ...; }`.                        |
-| `ygrps.switch { grp = val; } default`                   | Exclusive dispatch; returns `default` if none match, throws if more than one matches. |
-| `ygrps.first [ { when = cond; value = val; } ] default` | Returns the first matching entry's `value`, or `default`.                             |
+| Function                                                | Description                                                                                                 |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `ygrps.mk-if cond body`                                 | Returns `body` (must be an attrset) when `cond` is true, otherwise `{ }`. Safe at module top level..        |
+| `ygrps.mk-if-opt cond body`                             | Returns a NixOS `lib.mkIf`-compatible conditional option value (for individual options, not whole modules). |
+| `ygrps.mk-if-else cond a b`                             | Returns `a` when `cond` is true, otherwise `b`.                                                             |
+| `ygrps.optionals cond list`                             | Returns `list` when `cond` is true, otherwise `[ ]`.                                                        |
+| `ygrps.optional cond item`                              | Returns `[ item ]` when `cond` is true, otherwise `[ ]`.                                                    |
+| `ygrps.select-lists { grp = [...]; }`                   | Concatenates lists for every active group key (validates all keys).                                         |
+| `ygrps.combine [ mod ... ]`                             | Merges non-empty conditional modules via `{ imports = ...; }`.                                              |
+| `ygrps.switch { grp = val; } default`                   | Exclusive dispatch; returns `default` if none match, throws if more than one matches.                       |
+| `ygrps.first [ { when = cond; value = val; } ] default` | Returns the first matching entry's `value`, or `default`.                                                   |
 
 #### Introspection
 
@@ -305,8 +311,12 @@ Modules then receive `{ roles, yroles, ... }:`.
 Add `ygrps-eval.check` to your test suite or flake checks so every host's rules are verified even when building a single machine:
 
 ```nix
-# evaluates the graph, if true it passes, otherwise it throws
-assert ygrps-eval.check;
+{
+    # evaluates the graph
+    # passes with an empty derivation or throws on conflict
+    checks.x86_64-linux.ygrps = assert ygrps-eval.check;
+    inputs.nixpkgs.legacyPackages.x86_64-linux.runCommand "ygrps-check" { } "touch $out";
+}
 ```
 
 ## License
