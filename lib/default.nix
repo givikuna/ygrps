@@ -24,7 +24,7 @@ in
 
   mk-home-bridge =
     {
-      grps-arg ? "groups",
+      grps-args ? "groups",
       lib-arg ? "ygrps",
     }:
     args:
@@ -40,7 +40,7 @@ in
     in
     {
       home-manager.extraSpecialArgs = {
-        ${grps-arg} = get-arg grps-arg;
+        ${grps-args} = get-arg grps-args;
         ${lib-arg} = get-arg lib-arg;
       };
     };

@@ -1,6 +1,6 @@
 # ygrps
 
-Methodology for grouping NixOS hosts on large multi-host configurations with conditional logic for module importing.
+Methodology for grouping NixOS hosts on large multi-host configurations with flagging host groups and applying conditional logic for module evaluation and importing.
 
 ## Setup
 
@@ -271,8 +271,6 @@ Every condition parameter (`cond`) accepts either a boolean (`groups.desktopers`
 | `ygrps.mems-of "name"` | All effective member hostnames of `"name"` across the fleet.                          |
 | `ygrps.all-grps`       | List of all defined group names.                                                      |
 | `ygrps.graph`          | Full normalized fleet group graph.                                                    |
-
----
 
 ## Hacking
 

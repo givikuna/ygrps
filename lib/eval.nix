@@ -3,7 +3,7 @@ let
 
   unique = list: builtins.foldl' (acc: x: if builtins.elem x acc then acc else acc ++ [ x ]) [ ] list;
 
-  allowed-keys = [
+  m-allowed-keys = [
     "members"
     "enforces"
     "excludes"
@@ -11,10 +11,14 @@ let
     "meta"
   ];
 
-  is-group-def =
-    v:
-    builtins.isList v
-    || (builtins.isAttrs v && builtins.any (k: builtins.elem k allowed-keys) (builtins.attrNames v));
+  reserved-names = m-allowed-keys ++ [ "groups" ];
+
+  assert-str-list =
+    ctx: val:
+    if builtins.isList val && builtins.all builtins.isString val then
+      val
+    else
+      throw "ygrps: ${ctx} must be a list of strings";
 in
 {
   defs,
@@ -23,32 +27,45 @@ in
   lib-arg ? "ygrps",
 }:
 let
-  raw-defs = if builtins.isPath defs || builtins.isString defs then import defs else defs;
+  valid-known-hosts =
+    if known-hosts == null then null else assert-str-list "'known-hosts'" known-hosts;
+
+  raw-defs =
+    if builtins.isPath defs then
+      import defs
+    else if builtins.isString defs then
+      if builtins.substring 0 1 defs == "/" then
+        import defs
+      else
+        throw "ygrps: 'defs' string path '${defs}' must be absolute; pass a Nix path literal (e.g. ./groups/default.nix) instead"
+    else if builtins.isAttrs defs then
+      defs
+    else
+      throw "ygrps: 'defs' must be a path or an attrset";
 
   raw-grps =
-    if
-      builtins.isAttrs raw-defs
-      && builtins.attrNames raw-defs == [ "groups" ]
-      && builtins.isAttrs raw-defs.groups
-      && !(is-group-def raw-defs.groups)
-    then
-      raw-defs.groups
+    if !(builtins.isAttrs raw-defs) then
+      throw "ygrps: 'defs' must evaluate to an attrset"
+    else if builtins.attrNames raw-defs == [ "groups" ] then
+      if builtins.isAttrs raw-defs.groups then
+        raw-defs.groups
+      else
+        throw "ygrps: 'groups' wrapper must be an attrset of group definitions"
     else
       raw-defs;
 
-  allowed-keys = [
-    "members"
-    "enforces"
-    "excludes"
-    "description"
-    "meta"
-  ];
+  allowed-keys = m-allowed-keys;
 
   normalize-grp =
     name: def:
-    if builtins.isList def then
-      {
-        members = def;
+    if builtins.elem name reserved-names then
+      throw "ygrps: group name '${name}' is reserved (cannot be one of: ${builtins.concatStringsSep ", " reserved-names})"
+    else if builtins.isList def then
+      let
+        members = assert-str-list "group '${name}'" def;
+      in
+      builtins.seq members {
+        inherit members;
         enforces = [ ];
         excludes = [ ];
         meta = { };
@@ -56,16 +73,39 @@ let
     else if builtins.isAttrs def then
       let
         unknown-keys = builtins.filter (k: !(builtins.elem k allowed-keys)) (builtins.attrNames def);
+        members = assert-str-list "group '${name}'.members" (def.members or [ ]);
+        enforces = assert-str-list "group '${name}'.enforces" (def.enforces or [ ]);
+        excludes = assert-str-list "group '${name}'.excludes" (def.excludes or [ ]);
+        raw-meta =
+          if !(def ? meta) then
+            { }
+          else if builtins.isAttrs def.meta then
+            def.meta
+          else
+            throw "ygrps: group '${name}'.meta must be an attrset";
+        desc-attr =
+          if !(def ? description) then
+            { }
+          else if builtins.isString def.description then
+            { inherit (def) description; }
+          else
+            throw "ygrps: group '${name}'.description must be a string";
       in
       if unknown-keys != [ ] then
         throw "ygrps: group '${name}' has unknown key(s): ${builtins.concatStringsSep ", " unknown-keys}"
       else
-        {
-          members = def.members or [ ];
-          enforces = def.enforces or [ ];
-          excludes = def.excludes or [ ];
-          meta = (def.meta or { }) // (if def ? description then { inherit (def) description; } else { });
-        }
+        builtins.seq members (
+          builtins.seq enforces (
+            builtins.seq excludes (
+              builtins.seq raw-meta (
+                builtins.seq desc-attr {
+                  inherit members enforces excludes;
+                  meta = raw-meta // desc-attr;
+                }
+              )
+            )
+          )
+        )
     else
       throw "ygrps: group '${name}' must be a list of hosts or an attrset { members, enforces, excludes }";
 
@@ -80,18 +120,21 @@ let
           bad-enforces = builtins.filter (t: !(builtins.hasAttr t norm-grps)) g.enforces;
           bad-excludes = builtins.filter (t: !(builtins.hasAttr t norm-grps)) g.excludes;
           bad-hosts =
-            if known-hosts == null then [ ] else builtins.filter (h: !(builtins.elem h known-hosts)) g.members;
+            if valid-known-hosts == null then
+              [ ]
+            else
+              builtins.filter (h: !(builtins.elem h valid-known-hosts)) g.members;
         in
         if bad-enforces != [ ] then
           throw "ygrps: group '${name}' enforces unknown group(s): ${builtins.concatStringsSep ", " bad-enforces}"
         else if bad-excludes != [ ] then
           throw "ygrps: group '${name}' excludes unknown group(s): ${builtins.concatStringsSep ", " bad-excludes}"
         else if bad-hosts != [ ] then
-          throw "ygrps: group '${name}' lists unknown host(s): ${builtins.concatStringsSep ", " bad-hosts} (known: ${builtins.concatStringsSep ", " known-hosts})"
+          throw "ygrps: group '${name}' lists unknown host(s): ${builtins.concatStringsSep ", " bad-hosts} (known: ${builtins.concatStringsSep ", " valid-known-hosts})"
         else
           true;
     in
-    builtins.all (name: check-grp name norm-grps.${name}) grp-names;
+    builtins.seq valid-known-hosts (builtins.all (name: check-grp name norm-grps.${name}) grp-names);
 
   transitive-enforces = builtins.seq validate-refs (
     builtins.listToAttrs (
