@@ -3,10 +3,18 @@ let
 
   unique = list: builtins.foldl' (acc: x: if builtins.elem x acc then acc else acc ++ [ x ]) [ ] list;
 
+  allowed-keys = [
+    "members"
+    "enforces"
+    "excludes"
+    "description"
+    "meta"
+  ];
+
   is-group-def =
     v:
     builtins.isList v
-    || (builtins.isAttrs v && (v ? members || v ? enforces || v ? excludes || v ? meta));
+    || (builtins.isAttrs v && builtins.any (k: builtins.elem k allowed-keys) (builtins.attrNames v));
 in
 {
   defs,
@@ -20,7 +28,7 @@ let
   raw-grps =
     if
       builtins.isAttrs raw-defs
-      && raw-defs ? groups
+      && builtins.attrNames raw-defs == [ "groups" ]
       && builtins.isAttrs raw-defs.groups
       && !(is-group-def raw-defs.groups)
     then
@@ -235,21 +243,26 @@ let
 
   for-host =
     hostname:
-    let
-      host-info =
-        if builtins.hasAttr hostname res-hosts then res-hosts.${hostname} else resolve-host hostname;
-    in
-    builtins.seq host-info {
-      ${grps-args} = host-info.grps-flags;
-      ${lib-arg} = mkHelpers {
-        inherit
-          host-info
-          grp-names
-          effective-mems
-          ;
-        raw-graph = graph;
+    if !(builtins.isString hostname) then
+      throw "ygrps: for-host expected a hostname string"
+    else if known-hosts != null && !(builtins.elem hostname known-hosts) then
+      throw "ygrps: unknown host '${hostname}' (known: ${builtins.concatStringsSep ", " known-hosts})"
+    else
+      let
+        host-info =
+          if builtins.hasAttr hostname res-hosts then res-hosts.${hostname} else resolve-host hostname;
+      in
+      builtins.seq host-info {
+        ${grps-args} = host-info.grps-flags;
+        ${lib-arg} = mkHelpers {
+          inherit
+            host-info
+            grp-names
+            effective-mems
+            ;
+          raw-graph = graph;
+        };
       };
-    };
 in
 {
   inherit

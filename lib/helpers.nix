@@ -30,11 +30,24 @@ let
   none = conds: !(any conds);
   not = cond: !(resolve-cond cond);
 
-  mk-if = cond: body: if resolve-cond cond then body else { };
+  mk-if =
+    cond: body:
+    if !(builtins.isAttrs body || builtins.isFunction body || builtins.isPath body) then
+      throw "ygrps.mk-if: expected a module (attrset, function, or path); use ygrps.mk-if-opt for option values"
+    else if resolve-cond cond then
+      body
+    else
+      { };
 
   mk-if-else =
     cond: thenVal: elseVal:
     if resolve-cond cond then thenVal else elseVal;
+
+  mk-if-opt = cond: body: {
+    _type = "if";
+    condition = resolve-cond cond;
+    content = body;
+  };
 
   optionals = cond: list: if resolve-cond cond then list else [ ];
   optional = cond: item: if resolve-cond cond then [ item ] else [ ];
@@ -91,6 +104,7 @@ in
   inherit
     mk-if
     mk-if-else
+    mk-if-opt
     optionals
     optional
     select-lists
