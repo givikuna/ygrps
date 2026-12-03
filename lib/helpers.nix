@@ -25,15 +25,45 @@ let
     else
       throw "ygrps: condition must be a boolean or group name string";
 
-  any = conds: builtins.any resolve-cond conds;
-  all = conds: builtins.all resolve-cond conds;
-  none = conds: !(any conds);
+  any =
+    conds:
+    if !(builtins.isList conds) then
+      throw "ygrps.any: expected a list of conditions"
+    else
+      builtins.foldl' (
+        acc: c:
+        let
+          v = resolve-cond c;
+        in
+        builtins.seq v (acc || v)
+      ) false conds;
+
+  all =
+    conds:
+    if !(builtins.isList conds) then
+      throw "ygrps.all: expected a list of conditions"
+    else
+      builtins.foldl' (
+        acc: c:
+        let
+          v = resolve-cond c;
+        in
+        builtins.seq v (acc && v)
+      ) true conds;
+
+  none =
+    conds:
+    if !(builtins.isList conds) then
+      throw "ygrps.none: expected a list of conditions"
+    else
+      !(any conds);
+
   not = cond: !(resolve-cond cond);
 
   mk-if =
     cond: body:
-    if !(builtins.isAttrs body || builtins.isFunction body || builtins.isPath body) then
-      throw "ygrps.mk-if: expected a module (attrset, function, or path); use ygrps.mk-if-opt for option values"
+    if !(builtins.isAttrs body) then
+      throw "ygrps.mk-if: expected an attrset; use ygrps.mk-if-opt for option values or ygrps.optional(s) for imports"
     else if resolve-cond cond then
       body
     else
