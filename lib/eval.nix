@@ -251,7 +251,7 @@ let
     );
 
   discovered-hosts = unique (
-    (if known-hosts != null then known-hosts else [ ])
+    (if valid-known-hosts != null then valid-known-hosts else [ ])
     ++ builtins.concatLists (map (g: norm-grps.${g}.members) grp-names)
   );
 
@@ -288,8 +288,8 @@ let
     hostname:
     if !(builtins.isString hostname) then
       throw "ygrps: for-host expected a hostname string"
-    else if known-hosts != null && !(builtins.elem hostname known-hosts) then
-      throw "ygrps: unknown host '${hostname}' (known: ${builtins.concatStringsSep ", " known-hosts})"
+    else if valid-known-hosts != null && !(builtins.elem hostname valid-known-hosts) then
+      throw "ygrps: unknown host '${hostname}' (known: ${builtins.concatStringsSep ", " valid-known-hosts})"
     else
       let
         host-info =
