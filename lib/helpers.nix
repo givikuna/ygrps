@@ -62,12 +62,12 @@ let
 
   mk-if =
     cond: body:
-    if !(builtins.isAttrs body) then
+    if !(resolve-cond cond) then
+      { }
+    else if !(builtins.isAttrs body) then
       throw "ygrps.mk-if: expected an attrset; use ygrps.mk-if-opt for option values or ygrps.optional(s) for imports"
-    else if resolve-cond cond then
-      body
     else
-      { };
+      body;
 
   mk-if-else =
     cond: thenVal: elseVal:
